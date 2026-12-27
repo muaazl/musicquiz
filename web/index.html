@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="MusicQuiz">
+  <meta name="theme-color" content="#181818">
+  <title>MusicQuiz</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+
+    <!-- Top Header -->
+    <header class="topbar">
+      <button id="btn-back" class="btn btn-sm hidden" type="button">&larr; Home</button>
+      <div class="brand" id="header-title">MusicQuiz</div>
+      <div class="topbar-actions">
+        <button id="btn-ear-test" class="btn btn-sm" type="button" title="Test Left / Right headphones">L/R</button>
+        <button id="btn-settings" class="btn btn-sm" type="button">Pack</button>
+      </div>
+    </header>
+
+    <!-- Status Banner (loading / offline / notices) -->
+    <div id="status-banner" class="banner hidden" role="status"></div>
+
+    <!-- HOME VIEW -->
+    <main id="view-home" class="view">
+      <section class="panel library-bar">
+        <div>
+          <div class="label-sm">LIBRARY</div>
+          <div id="library-stats" class="mono">Loading library…</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <div id="source-badge" class="badge">—</div>
+          <button id="btn-home-analyze" class="btn btn-sm hidden" type="button">+ Songs</button>
+        </div>
+      </section>
+
+      <!-- Empty / No Library Prompt (shown before analysis or ZIP import) -->
+      <section id="no-library-box" class="panel hidden">
+        <p class="panel-title">No music library loaded yet</p>
+        <p class="muted" id="no-library-desc">Pick audio files or a music folder right here to analyze and play, or import a pre-analyzed <code>musicquiz-pack.zip</code>.</p>
+        <div class="btn-row" style="margin-top: 8px;">
+          <label class="btn btn-primary file-btn" style="flex:1; margin-top:0;">
+            Select Audio Files
+            <input id="home-audio-input" type="file" accept="audio/*,.mp3,.m4a,.flac,.wav,.ogg,.opus" multiple hidden>
+          </label>
+          <label class="btn file-btn" style="flex:1; margin-top:0;">
+            Select Folder
+            <input id="home-folder-input" type="file" accept="audio/*" webkitdirectory multiple hidden>
+          </label>
+        </div>
+        <label class="btn btn-block file-btn" style="margin-top: 8px;">
+          Or Import Pack (.zip)
+          <input id="home-zip-input" type="file" accept=".zip,application/zip" hidden>
+        </label>
+        <div id="home-import-progress" class="progress-wrap hidden">
+          <div class="progress-track"><div id="home-import-bar" class="progress-fill"></div></div>
+          <div id="home-import-text" class="mono muted small"></div>
+        </div>
+      </section>
+
+      <!-- Global Quiz Settings -->
+      <section class="panel settings-grid" id="home-settings">
+        <div class="field">
+          <label for="opt-lens" class="label-sm">SIMILARITY</label>
+          <select id="opt-lens">
+            <option value="hybrid">Hybrid (Hardest)</option>
+            <option value="pitch">Pitch &amp; Key</option>
+            <option value="treble">Treble &amp; Tone</option>
+            <option value="vibe">Neural Vibe</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="opt-difficulty" class="label-sm">DIFFICULTY</label>
+          <select id="opt-difficulty">
+            <option value="easy">Easy</option>
+            <option value="medium" selected>Medium</option>
+            <option value="hard">Hard</option>
+            <option value="brutal">Brutal</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="opt-duration" class="label-sm">CLIP LENGTH</label>
+          <select id="opt-duration">
+            <option value="3">3 sec</option>
+            <option value="5" selected>5 sec</option>
+            <option value="8">8 sec</option>
+            <option value="10">10 sec</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="opt-choices" class="label-sm">CHOICES</label>
+          <select id="opt-choices">
+            <option value="4" selected>4 songs</option>
+            <option value="6">6 songs</option>
+          </select>
+        </div>
+
+        <label class="checkbox-row field-full">
+          <input type="checkbox" id="opt-artist-cap" checked>
+          <span>Max 2 songs per artist per round</span>
+        </label>
+      </section>
+
+      <!-- Modes List -->
+      <section class="modes-section" id="modes-section">
+        <div class="section-heading">MODES</div>
+
+        <!-- 1. Classic -->
+        <div class="mode-card">
+          <div class="mode-row">
+            <div>
+              <div class="mode-name">Classic</div>
+              <div class="mode-desc">One song plays. Pick it from similar-sounding tracks.</div>
+            </div>
+            <button class="btn btn-primary" type="button" data-start="classic">Play</button>
+          </div>
+        </div>
+
+        <!-- 2. Split Ears -->
+        <div class="mode-card">
+          <div class="mode-row">
+            <div>
+              <div class="mode-name">Split Ears (L / R)</div>
+              <div class="mode-desc">Two different songs panned Left and Right. Use headphones.</div>
+            </div>
+            <button class="btn btn-primary" type="button" data-start="split_ears">Play</button>
+          </div>
+          <div class="mode-options">
+            <span class="label-sm">Rule:</span>
+            <select id="opt-split-rule" class="select-sm">
+              <option value="which_ear">Which Ear? (L / R)</option>
+              <option value="name_both">Name Both</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 3. Dual Blend -->
+        <div class="mode-card">
+          <div class="mode-row">
+            <div>
+              <div class="mode-name">Dual Blend</div>
+              <div class="mode-desc">Two similar songs mixed together in both ears at once.</div>
+            </div>
+            <button class="btn btn-primary" type="button" data-start="dual_blend">Play</button>
+          </div>
+        </div>
+
+        <!-- 4. Treble / Bass Filter -->
+        <div class="mode-card">
+          <div class="mode-row">
+            <div>
+              <div class="mode-name">Treble / Bass Filter</div>
+              <div class="mode-desc">Guess from isolated EQ frequencies.</div>
+            </div>
+            <button class="btn btn-primary" type="button" data-start="eq_filter">Play</button>
+          </div>
+          <div class="mode-options">
+            <span class="label-sm">Filter:</span>
+            <select id="opt-eq-type" class="select-sm">
+              <option value="random">Random</option>
+              <option value="treble">Treble Only (&gt;3.2 kHz)</option>
+              <option value="bass">Bass Only (&lt;320 Hz)</option>
+              <option value="telephone">Telephone (Bandpass)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 5. Shrink Streak -->
+        <div class="mode-card">
+          <div class="mode-row">
+            <div>
+              <div class="mode-name">Shrink Streak</div>
+              <div class="mode-desc">4s &rarr; 3s &rarr; 2s &rarr; 1.2s &rarr; 0.8s &rarr; 0.5s as streak rises.</div>
+            </div>
+            <button class="btn btn-primary" type="button" data-start="shrink_streak">Play</button>
+          </div>
+          <div class="mode-options">
+            <span class="label-sm">Lives:</span>
+            <select id="opt-lives" class="select-sm">
+              <option value="3">3 lives</option>
+              <option value="1">1 life (Sudden Death)</option>
+            </select>
+            <span class="mono muted small" id="best-streak-home">Best: 0</span>
+          </div>
+        </div>
+
+        <!-- 6. Backwards -->
+        <div class="mode-card">
+          <div class="mode-row">
+            <div>
+              <div class="mode-name">Backwards</div>
+              <div class="mode-desc">Clip plays in reverse. Reveal includes forward replay.</div>
+            </div>
+            <button class="btn btn-primary" type="button" data-start="reverse">Play</button>
+          </div>
+        </div>
+
+        <!-- 7. Pitch / Speed Warp -->
+        <div class="mode-card">
+          <div class="mode-row">
+            <div>
+              <div class="mode-name">Pitch / Speed Warp</div>
+              <div class="mode-desc">Slowed down or sped up with shifted pitch.</div>
+            </div>
+            <button class="btn btn-primary" type="button" data-start="warp">Play</button>
+          </div>
+          <div class="mode-options">
+            <span class="label-sm">Warp:</span>
+            <select id="opt-warp-type" class="select-sm">
+              <option value="random">Random</option>
+              <option value="slow">Slowed (0.78&times;)</option>
+              <option value="fast">Sped Up (1.26&times;)</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <footer class="home-footer muted small">
+        <div id="ear-test-status" class="mono"></div>
+        <div>Tip: On iPhone, flip off the silent switch or use headphones.</div>
+      </footer>
+    </main>
+
+    <!-- PLAY VIEW -->
+    <main id="view-play" class="view hidden">
+      <section class="panel scorebar">
+        <div class="score-cell">
+          <span class="label-sm">MODE</span>
+          <span id="hud-mode" class="hud-val">—</span>
+        </div>
+        <div class="score-cell">
+          <span class="label-sm">ROUND</span>
+          <span id="hud-round" class="hud-val mono">1</span>
+        </div>
+        <div class="score-cell">
+          <span class="label-sm">SCORE</span>
+          <span id="hud-score" class="hud-val mono">0</span>
+        </div>
+        <div class="score-cell">
+          <span class="label-sm" id="hud-extra-label">STREAK</span>
+          <span id="hud-extra" class="hud-val mono">0</span>
+        </div>
+      </section>
+
+      <!-- Audio Controls Bar -->
+      <section class="panel player-box">
+        <div class="player-top">
+          <button id="btn-play" class="btn btn-primary btn-play" type="button">&#9654; Play</button>
+          <div class="player-meta">
+            <div id="effect-badge" class="badge badge-strong">STEREO</div>
+            <div id="instruction-text" class="small muted">Listen and choose the song.</div>
+          </div>
+          <button id="btn-stop" class="btn btn-sm" type="button">Stop</button>
+        </div>
+        <div class="progress-track">
+          <div id="audio-progress" class="progress-fill"></div>
+        </div>
+        <div class="player-bottom mono small muted">
+          <span id="clip-timing">0.0s / 5.0s</span>
+          <span id="clip-lens-tag">Hybrid</span>
+        </div>
+      </section>
+
+      <!-- Split Ears / Dual Blend Assignment Helper -->
+      <div id="pick-helper" class="pick-helper hidden"></div>
+
+      <!-- Cover Art Choice Grid -->
+      <section id="choices-grid" class="choices-grid"></section>
+
+      <!-- Submit Row for 2-song modes -->
+      <div id="submit-row" class="submit-row hidden">
+        <button id="btn-submit" class="btn btn-primary btn-block" type="button" disabled>Submit Answer</button>
+        <button id="btn-clear-selection" class="btn btn-sm" type="button">Clear</button>
+      </div>
+
+      <!-- Reveal Panel -->
+      <section id="reveal-panel" class="panel reveal-panel hidden">
+        <div id="reveal-verdict" class="reveal-verdict"></div>
+        <div id="reveal-details" class="small muted"></div>
+        <div id="reveal-audio-actions" class="reveal-actions"></div>
+        <div class="reveal-next-row">
+          <button id="btn-next" class="btn btn-primary btn-block" type="button">Next Round &rarr;</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- SETTINGS / PACK MODAL -->
+    <div id="modal-settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-settings-title">
+      <div class="modal-backdrop" id="modal-backdrop"></div>
+      <div class="modal-sheet panel">
+        <div class="modal-header">
+          <h2 id="modal-settings-title">Pack &amp; Settings</h2>
+          <button id="btn-close-modal" class="btn btn-sm" type="button">Close</button>
+        </div>
+
+        <div class="modal-block">
+          <div class="label-sm">CURRENT DATA SOURCE</div>
+          <div id="modal-source-info" class="mono small">—</div>
+        </div>
+
+        <div class="modal-block">
+          <div class="label-sm">ANALYZE MUSIC FILES</div>
+          <p class="small muted" id="modal-analyze-desc">Select audio files or a music folder to analyze directly from the UI.</p>
+          <div class="btn-row" style="margin-top: 6px;">
+            <label class="btn btn-primary btn-sm file-btn" style="flex:1; margin-top:0;">
+              Select Files
+              <input id="modal-audio-input" type="file" accept="audio/*,.mp3,.m4a,.flac,.wav,.ogg,.opus" multiple hidden>
+            </label>
+            <label class="btn btn-sm file-btn" style="flex:1; margin-top:0;">
+              Select Folder
+              <input id="modal-folder-input" type="file" accept="audio/*" webkitdirectory multiple hidden>
+            </label>
+          </div>
+          <label class="checkbox-row hidden" id="force-browser-row" style="margin-top: 6px;">
+            <input type="checkbox" id="opt-force-browser">
+            <span class="small">Analyze in browser only (fast DSP, no upload)</span>
+          </label>
+        </div>
+
+        <div class="modal-block" id="server-sync-block">
+          <div class="label-sm">SAVE SERVER PACK OFFLINE</div>
+          <p class="small muted">Caches all clips and cover art into this browser's IndexedDB for offline play.</p>
+          <button id="btn-sync-offline" class="btn btn-primary btn-block" type="button">Save Library Offline</button>
+        </div>
+
+        <div class="modal-block">
+          <div class="label-sm">IMPORT PORTABLE PACK (.ZIP)</div>
+          <p class="small muted">Load <code>musicquiz-pack.zip</code> from your iPhone Files app directly into browser storage (no upload, stays private).</p>
+          <label class="btn btn-block file-btn">
+            Choose musicquiz-pack.zip
+            <input id="modal-zip-input" type="file" accept=".zip,application/zip" hidden>
+          </label>
+          <div id="modal-import-progress" class="progress-wrap hidden">
+            <div class="progress-track"><div id="modal-import-bar" class="progress-fill"></div></div>
+            <div id="modal-import-text" class="mono muted small"></div>
+          </div>
+          <div id="download-pack-row" class="hidden" style="margin-top: 8px;">
+            <a href="./download-pack" class="btn btn-sm btn-block" download>Download musicquiz-pack.zip from PC</a>
+          </div>
+        </div>
+
+        <div class="modal-block">
+          <div class="label-sm">APPEARANCE</div>
+          <div class="btn-row">
+            <button id="btn-theme-system" class="btn btn-sm" type="button">System</button>
+            <button id="btn-theme-light" class="btn btn-sm" type="button">Light</button>
+            <button id="btn-theme-dark" class="btn btn-sm" type="button">Dark</button>
+          </div>
+        </div>
+
+        <div class="modal-block">
+          <div class="label-sm">MAINTENANCE</div>
+          <div class="btn-row">
+            <button id="btn-clear-offline" class="btn btn-sm" type="button">Clear Offline Pack</button>
+            <button id="btn-reset-scores" class="btn btn-sm" type="button">Reset Best Scores</button>
+          </div>
+        </div>
+
+        <div class="small muted">
+          iPhone tip: Keep the side Silent switch off (or wear headphones) so Web Audio plays at full volume. For offline play, open the HTTPS shell page and tap Share &rarr; Add to Home Screen.
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="./storage.js"></script>
+  <script src="./analyzer.js"></script>
+  <script src="./audio-engine.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
